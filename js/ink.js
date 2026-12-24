@@ -84,6 +84,18 @@
     ctx.fillRect(0, y - h, W, h * 2);
   }
 
+  // 由上往下漸漸蓋上紙色，像山腳化進霧裡；y1 以下全是紙色
+  function fog(ctx, W, H, paper, y0, y1) {
+    const c = hexToRgb(paper);
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      g.addColorStop(t, rgba(c, t * t * (3 - 2 * t)));
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y0, W, H - y0);
+  }
+
   function bird(ctx, x, y, s, color) {
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.2;
@@ -162,5 +174,5 @@
     }
   }
 
-  global.InkScape = { draw, paper, rng };
+  global.InkScape = { draw, paper, fog, rng };
 })(window);

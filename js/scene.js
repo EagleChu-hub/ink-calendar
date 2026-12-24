@@ -1,7 +1,7 @@
 // 水墨山水場景：依 data/scenes.json 的範本，把 assets/landscape 的單色 SVG 上色後合成。
 // 規格見「水墨日曆 App 設計/design-return/NOTES.md」。流程分兩段：
 //   prepare()：挑範本、抽亂數、載入並上色所有素材（非同步）
-//   draw()：   依山水區上緣 top 把素材畫上去（同步，螢幕與匯出共用）
+//   draw()：   把素材畫在山水區 top～bottom 之間（同步，螢幕與匯出共用）
 (function (global) {
   const W = 1080, H = 1920;
   const SEASON_COLOR = { spring: '#4E6C58', summer: '#3A5868', autumn: '#765C42', winter: '#2A2E30' };
@@ -118,7 +118,7 @@
       else color = mix(c.ink, tint, TONE[L.tone || 'mid'] * (c.dark ? 0.5 : 1));
 
       jobs.push(image(`assets/landscape/${name}.svg`, '#000', color)
-        .then((a) => ({ ...a, x, y, w: L.width * scale, flip, opacity })));
+        .then((a) => ({ ...a, x, y, w: L.width * scale, flip, opacity, orb: /^(sun|moon)/.test(name) })));
     }
     const sealColor = c.seal.toUpperCase() === SEAL.svgColor ? null : c.seal;
     const [layers, seal] = await Promise.all([
@@ -128,8 +128,11 @@
     return { id: scene.id, name: scene.name, time, dusk: time === 'dusk' && !c.dark, layers, seal, sun: c.sun };
   }
 
-  function draw(ctx, prep, top) {
-    const span = H - top;
+  const BASE_SPAN = 650; // 範本是以這個高度設計的；山水區變高時，景物跟著等比例放大
+
+  // clear：題字佔的範圍 { left, bottom }，日月落在題字下面時往下讓，不跟字疊在一起
+  function draw(ctx, prep, top, bottom = H, clear = null) {
+    const span = bottom - top, k = span / BASE_SPAN;
     if (prep.dusk) {
       const g = ctx.createLinearGradient(0, top - 80, 0, top + span * 0.6);
       g.addColorStop(0, rgba(prep.sun, 0));
@@ -139,10 +142,12 @@
       ctx.fillRect(0, top - 80, W, span * 0.6 + 80);
     }
     for (const L of prep.layers) {
-      const w = L.w * W, h = w * L.ratio;
+      const w = L.w * W * k, h = w * L.ratio;
       ctx.save();
       ctx.globalAlpha = L.opacity;
-      ctx.translate(L.x * W, top + L.y * span);
+      let y = top + L.y * span;
+      if (L.orb && clear && L.x * W + w / 2 > clear.left) y = Math.max(y, clear.bottom + w / 2 + 24);
+      ctx.translate(L.x * W, y);
       if (L.flip) ctx.scale(-1, 1);
       ctx.drawImage(L.img, -w / 2, L.anchor === 'bottom' ? -h : -h / 2, w, h);
       ctx.restore();

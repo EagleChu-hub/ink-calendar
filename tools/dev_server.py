@@ -33,8 +33,12 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128  # 預設只有 5，網頁同時要很多檔案時會拒絕連線
+
+
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    server = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(ROOT)))
+    server = Server(("127.0.0.1", port), partial(Handler, directory=str(ROOT)))
     print(f"http://localhost:{port}/")
     server.serve_forever()

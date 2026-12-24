@@ -181,6 +181,11 @@ def render_cards(keys):
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='chrome')
             pg = browser.new_page(viewport={'width': 400, 'height': 800})
+            # 素材、字型、資料載入失敗時，網頁會默默改用備援畫面；做分享圖時不能接受，一律中止
+            broken = []
+            pg.on('requestfailed', lambda r: broken.append(f'{r.url} {r.failure}'))
+            pg.on('response', lambda r: r.status >= 400 and broken.append(f'{r.url} {r.status}'))
+            pg.on('console', lambda m: m.type == 'warning' and '載入失敗' in m.text and broken.append(m.text))
             pg.goto(f'http://localhost:{PORT}/#{ymd(keys[0])}')
             pg.wait_for_function(f"document.documentElement.dataset.rendered === '{keys[0]}'", timeout=60000)
             # 攔下存圖面板，改成把 PNG 交給這支程式
@@ -191,6 +196,8 @@ def render_cards(keys):
                 pg.wait_for_function(f"document.documentElement.dataset.rendered === '{key}'", timeout=60000)
                 pg.click('#save')
                 pg.wait_for_function('window.__png !== null', timeout=60000)
+                if broken:
+                    raise SystemExit(f'{key} 有檔案載入失敗，沒有存這張圖：\n  ' + '\n  '.join(broken[:5]))
                 yield key, base64.b64decode(pg.evaluate('window.__png'))
             browser.close()
     finally:
